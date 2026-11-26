@@ -486,6 +486,29 @@ require('lazy').setup({
       vim.keymap.set({ "n", "v" }, "<C-p>", function()
         fzf_lua.combine({
           pickers = "buffers;files",
+          actions = {
+            ["ctrl-s"] = function(_, opts)
+              local ok, gitsigns_config = pcall(require, 'gitsigns.config')
+              local base = ok and gitsigns_config.config.base or nil
+              if not base or base == ':0' then
+                base = 'HEAD'
+              end
+              fzf_lua.git_files({
+                query = opts.last_query,
+                cmd = "{ git -c core.quotepath=false diff --name-status --diff-filter=d --no-renames "
+                  .. vim.fn.shellescape(base) .. " -- | sed 's/^\\([A-Z]\\)\t/ \\1 /' | sort -u"
+                  .. "; git -c core.quotepath=false ls-files --others --exclude-standard"
+                  .. " | sed 's/^/?? /' | sort -u; }",
+                fn_transform = [[return require("fzf-lua.make_entry").git_status]],
+                fzf_opts = { ["--no-sort"] = true },
+                winopts = {
+                  title = " Changed files vs " .. base .. " ",
+                  title_pos = "center",
+                  preview = { hidden = true },
+                },
+              })
+            end,
+          },
           winopts = {
             title = " Buffers and files ",
             title_pos = "center",
