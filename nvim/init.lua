@@ -612,6 +612,9 @@ vim.api.nvim_create_autocmd('FileType', {
 vim.opt.foldmethod = 'indent'
 vim.opt.foldlevel = 99
 
+-- Cleaner diffs
+vim.opt.fillchars:append({ diff = " " })
+
 -- Save undo history
 vim.o.undofile = true
 
