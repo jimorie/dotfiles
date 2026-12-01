@@ -32,6 +32,7 @@ vim.opt.rtp:prepend(lazypath)
 --
 --  You can also configure plugins after the setup call,
 --    as they will be available in your neovim runtime.
+local fzf_picker_actions = {}
 require('lazy').setup({
   -- NOTE: First, some plugins that don't require any configuration
 
@@ -39,7 +40,7 @@ require('lazy').setup({
   'tpope/vim-fugitive',
 
   -- Useful plugin to show you pending keybinds.
-  { 'folke/which-key.nvim', opts = {} },
+  { 'folke/which-key.nvim', opts = { spec = { { '<leader>f', group = 'fzf', mode = { 'n', 'v' } } } } },
 
   -- Adds git related signs to the gutter, as well as utilities for managing changes
   {
@@ -195,14 +196,22 @@ require('lazy').setup({
     event = "VeryLazy",
     cmd = "FzfLua",
     keys = {
-      { "<C-p>", mode = { "n", "v" }, desc = "Fuzzy find buffers and files" },
-      { "<C-t>", mode = { "n", "v" }, desc = "Find project definitions" },
-      { "<C-g>", mode = { "n", "v" }, desc = "Live grep" },
-      { "gra", "<cmd>FzfLua lsp_code_actions<cr>", mode = { "n", "x" }, desc = "LSP code actions" },
-      { "gri", "<cmd>FzfLua lsp_implementations<cr>", desc = "LSP implementations" },
-      { "grr", "<cmd>FzfLua lsp_references<cr>", desc = "LSP references" },
-      { "grt", "<cmd>FzfLua lsp_typedefs<cr>", desc = "LSP type definitions" },
-      { "gO", desc = "LSP document symbols" },
+      { "<C-p>", function() fzf_picker_actions.find_buffers_and_files() end, mode = { "n", "v" }, desc = "Find buffers and files" },
+      { "<C-t>", function() fzf_picker_actions.find_definitions() end, mode = { "n", "v" }, desc = "Project definitions (ctags)" },
+      { "<C-g>", function() fzf_picker_actions.live_grep() end, mode = { "n", "v" }, desc = "Grep files" },
+      { "<leader>ff", "<cmd>FzfLua files<cr>", mode = { "n", "v" }, desc = "Find files" },
+      { "<leader>fb", "<cmd>FzfLua buffers<cr>", desc = "Find buffers" },
+      { "<leader>fm", function() fzf_picker_actions.changed_files() end, mode = { "n", "v" }, desc = "Find changed files" },
+      { "<leader>fg", function() fzf_picker_actions.live_grep() end, mode = { "n", "v" }, desc = "Grep files" },
+      { "<leader>ft", function() fzf_picker_actions.find_definitions() end, mode = { "n", "v" }, desc = "Project definitions (ctags)" },
+      { "<leader>fo", "<cmd>FzfLua jumps<cr>", desc = "Jump history" },
+      { "<leader>fc", function() fzf_picker_actions.select_git_base() end, mode = { "n", "v" }, desc = "Change Gitsigns base" },
+      { "<leader>fa", "<cmd>FzfLua lsp_code_actions<cr>", mode = { "n", "x" }, desc = "LSP code actions" },
+      { "<leader>fi", "<cmd>FzfLua lsp_implementations<cr>", desc = "LSP implementations" },
+      { "<leader>fr", "<cmd>FzfLua lsp_references<cr>", desc = "LSP references" },
+      { "<leader>fy", "<cmd>FzfLua lsp_typedefs<cr>", desc = "LSP type definitions" },
+      { "<leader>fO", function() fzf_picker_actions.document_symbols() end, mode = { "n", "v" }, desc = "LSP document symbols" },
+      { "<leader>fw", "<cmd>FzfLua lsp_workspace_symbols<cr>", desc = "LSP workspace symbols" },
     },
     config = function()
       local fzf_lua = require "fzf-lua"
@@ -294,25 +303,25 @@ require('lazy').setup({
       end
 
       fzf_lua.setup {
+        actions = {
+          files = {
+            ["enter"] = fzf_lua.actions.file_edit,
+          },
+        },
         defaults = {
           git_icons = false,
           prompt = '❯ ',
+          header_prefix = '',
+          header_separator = ' ',
           actions = {
             ["ctrl-b"] = function(_, opts)
               fzf_lua.buffers({ query = opts.last_query })
             end,
-            -- Disabled: <C-p> now opens the combined buffers+files picker.
-            -- ["ctrl-f"] = function(_, opts)
-            --   fzf_lua.files({ query = opts.last_query, cwd_prompt = false })
-            -- end,
+            ["ctrl-f"] = function(_, opts)
+              fzf_lua.files({ query = opts.last_query })
+            end,
             ["ctrl-g"] = function(_, opts)
               fzf_lua.live_grep({ regex = opts.last_query })
-            end,
-            ["ctrl-v"] = function(_, opts)
-              fzf_lua.live_grep({ regex = vim.fn.getreg('"+') })
-            end,
-            ["ctrl-o"] = function()
-              fzf_lua.jumps()
             end,
             ["ctrl-t"] = function(_, opts)
               find_project_definitions({ query = opts.last_query })
@@ -321,6 +330,7 @@ require('lazy').setup({
         },
         fzf_opts = {
           ['--layout'] = 'default',
+          ['--header-first'] = true,
         },
         fzf_colors = {
           ["bg+"] = { "bg", "CursorLine" },
@@ -349,7 +359,7 @@ require('lazy').setup({
         },
         buffers = {
           filename_only = false,
-          -- ignore_current_buffer = true,
+          ignore_current_buffer = true,
           -- Strip the "[bufnr] <flags>" prefix so buffer rows visually match the
           -- files picker. Entry fields are separated by U+2002 (nbsp); the path is
           -- always the last field and the devicon the second-to-last, so:
@@ -394,6 +404,7 @@ require('lazy').setup({
         },
         files = {
           follow = true,
+          cwd_prompt = false,
           -- formatter = "path.filename_first",
           -- No preview for files; toggle on demand with the default preview key.
           winopts = { preview = { hidden = true } },
@@ -404,6 +415,9 @@ require('lazy').setup({
           },
           fzf = {
             ["ctrl-c"] = "abort",
+            ["tab"] = "toggle+up",
+            ["shift-tab"] = "toggle+down",
+            ["ctrl-]"] = "toggle-all",
           },
         },
       }
@@ -441,12 +455,11 @@ require('lazy').setup({
           error(err)
         end
       end
-
       local function select_git_base()
         local path = vim.bo.buftype == '' and vim.fn.expand('%:p') or ''
         local cwd = path ~= '' and vim.fn.fnamemodify(path, ':h') or vim.fn.getcwd()
         local result = vim.system({
-          'git', '-C', cwd, 'log', '--color=always', '--format=%H %C(yellow)%h%C(reset) %C(cyan)%cs%C(reset) %s',
+          'git', '-C', cwd, 'log', '--color=always', '--format=%H %C(yellow)%h%C(reset) %C(cyan)%cs%C(reset) %s %C(yellow)%d%C(reset)',
         }):wait()
         if result.code ~= 0 then
           vim.notify('Cannot list base commits: ' .. vim.trim(result.stderr or ''), vim.log.levels.WARN)
@@ -456,7 +469,6 @@ require('lazy').setup({
         local entries = { 'INDEX ' .. fzf_utils.ansi_codes.green('Reset to Git index (default)') }
         vim.list_extend(entries, vim.split(result.stdout, '\n', { trimempty = true }))
         fzf_lua.fzf_exec(entries, {
-          prompt = 'Git base> ',
           previewer = false,
           fzf_opts = {
             ['--ansi'] = true,
@@ -477,53 +489,51 @@ require('lazy').setup({
               end
             end,
           },
+          winopts = {
+            title = " Gitsigns change_base ",
+            title_pos = "center",
+            preview = { hidden = true },
+          },
         })
       end
-
-      vim.api.nvim_create_user_command('GitBase', select_git_base, { desc = 'Select Gitsigns base for all buffers' })
-      vim.keymap.set('n', '<leader>gl', select_git_base, { desc = 'Select git base commit' })
-
-      vim.keymap.set({ "n", "v" }, "<C-p>", function()
+      local function changed_files()
+        local ok, gitsigns_config = pcall(require, 'gitsigns.config')
+        local base = ok and gitsigns_config.config.base or nil
+        if not base or base == ':0' then
+          base = 'HEAD'
+        end
+        fzf_lua.git_files({
+          cmd = "{ git -c core.quotepath=false diff --name-status --diff-filter=d --no-renames "
+            .. vim.fn.shellescape(base) .. " -- | sed 's/^\\([A-Z]\\)\t/ \\1 /' | sort -u"
+            .. "; git -c core.quotepath=false ls-files --others --exclude-standard"
+            .. " | sed 's/^/?? /' | sort -u; }",
+          fn_transform = [[return require("fzf-lua.make_entry").git_status]],
+          fzf_opts = { ["--no-sort"] = true },
+          winopts = {
+            title = " Changed files vs " .. base .. " ",
+            title_pos = "center",
+            preview = { hidden = true },
+          },
+        })
+      end
+      local function find_buffers_and_files()
         fzf_lua.combine({
           pickers = "buffers;files",
-          actions = {
-            ["ctrl-s"] = function(_, opts)
-              local ok, gitsigns_config = pcall(require, 'gitsigns.config')
-              local base = ok and gitsigns_config.config.base or nil
-              if not base or base == ':0' then
-                base = 'HEAD'
-              end
-              fzf_lua.git_files({
-                query = opts.last_query,
-                cmd = "{ git -c core.quotepath=false diff --name-status --diff-filter=d --no-renames "
-                  .. vim.fn.shellescape(base) .. " -- | sed 's/^\\([A-Z]\\)\t/ \\1 /' | sort -u"
-                  .. "; git -c core.quotepath=false ls-files --others --exclude-standard"
-                  .. " | sed 's/^/?? /' | sort -u; }",
-                fn_transform = [[return require("fzf-lua.make_entry").git_status]],
-                fzf_opts = { ["--no-sort"] = true },
-                winopts = {
-                  title = " Changed files vs " .. base .. " ",
-                  title_pos = "center",
-                  preview = { hidden = true },
-                },
-              })
-            end,
-          },
           winopts = {
             title = " Buffers and files ",
             title_pos = "center",
             preview = { hidden = true },
           },
         })
-      end, { desc = 'Fuzzy find buffers and files (combined)' })
-      vim.keymap.set({ "n", "v" }, "<C-t>", function()
+      end
+      local function find_definitions()
         local selection = current_selection()
         find_project_definitions({
           query = selection,
           fzf_opts = selection and selection ~= "" and { ["--no-extended"] = true } or nil,
         })
-      end, { desc = 'Find project definitions' })
-      vim.keymap.set({ "n", "v" }, "<C-g>", function()
+      end
+      local function live_grep()
         local selection, is_search = current_selection()
         if is_search and selection ~= "" then
           local regex, multiline = vim_search_to_regex(selection)
@@ -545,8 +555,13 @@ require('lazy').setup({
           --  opts.rg_glob = false
         end
         fzf_lua.live_grep(opts)
-      end, { desc = 'Live grep' })
-      vim.keymap.set("n", "gO", document_symbols_from_cursor, { desc = "LSP document symbols" })
+      end
+      fzf_picker_actions.find_buffers_and_files = find_buffers_and_files
+      fzf_picker_actions.find_definitions = find_definitions
+      fzf_picker_actions.live_grep = live_grep
+      fzf_picker_actions.changed_files = changed_files
+      fzf_picker_actions.select_git_base = select_git_base
+      fzf_picker_actions.document_symbols = document_symbols_from_cursor
     end,
   },
 
