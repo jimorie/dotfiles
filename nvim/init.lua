@@ -360,6 +360,17 @@ require('lazy').setup({
         buffers = {
           filename_only = false,
           ignore_current_buffer = true,
+          actions = {
+            ["enter"] = function(selected, opts)
+              if #selected > 0 then
+                return fzf_lua.actions.buf_edit(selected, opts)
+              end
+              -- Handle early Enter, but don't switch buffers after a failed search.
+              if (opts.last_query or "") == "" then
+                vim.cmd.bprevious()
+              end
+            end,
+          },
           -- Strip the "[bufnr] <flags>" prefix so buffer rows visually match the
           -- files picker. Entry fields are separated by U+2002 (nbsp); the path is
           -- always the last field and the devicon the second-to-last, so:
