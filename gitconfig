@@ -27,7 +27,7 @@
     line-numbers-minus-style = "#FF7B72"
     line-numbers-plus-style = "#7EE787"
 [alias]
-    co = checkout
+    co = "!f() { if [ \"$#\" -eq 0 ]; then git fco; else git checkout \"$@\"; fi; }; f"
     cb = checkout -b
     ci = commit
     ca = commit --amend
