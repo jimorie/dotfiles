@@ -513,17 +513,25 @@ require('lazy').setup({
         if not base or base == ':0' then
           base = 'HEAD'
         end
+        local base_arg = vim.fn.shellescape(base)
+        local git_diff_previewer = vim.tbl_deep_extend("force", {},
+          require("fzf-lua.config").globals.previewers.git_diff,
+          {
+            cmd_deleted = "git diff --color " .. base_arg .. " --",
+            cmd_modified = "git diff --color " .. base_arg,
+          })
         fzf_lua.git_files({
           cmd = "{ git -c core.quotepath=false diff --name-status --diff-filter=d --no-renames "
-            .. vim.fn.shellescape(base) .. " -- | sed 's/^\\([A-Z]\\)\t/ \\1 /' | sort -u"
+            .. base_arg .. " -- | sed 's/^\\([A-Z]\\)\t/ \\1 /' | sort -u"
             .. "; git -c core.quotepath=false ls-files --others --exclude-standard"
             .. " | sed 's/^/?? /' | sort -u; }",
           fn_transform = [[return require("fzf-lua.make_entry").git_status]],
           fzf_opts = { ["--no-sort"] = true },
+          previewer = git_diff_previewer,
           winopts = {
             title = " Changed files vs " .. base .. " ",
             title_pos = "center",
-            preview = { hidden = true },
+            preview = { hidden = false },
           },
         })
       end
