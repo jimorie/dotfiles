@@ -391,3 +391,40 @@ path_insert "$HOME/.local/TokenUpdater"
 if which copilot > /dev/null 2>&1; then
     export COPILOT_ALLOW_ALL=true
 fi
+
+# Search shared history without importing it into this shell's history list.
+if [[ $- == *i* ]] && (( BASH_VERSINFO[0] >= 4 )) && command -v fzf >/dev/null 2>&1; then
+    function shared_history_search() {
+        [[ -f ${HISTFILE:-} ]] || return
+        local selected marker="__shared_history_${BASHPID}_${RANDOM}__"
+        selected=$(
+            builtin history -c
+            HISTTIMEFORMAT=$marker
+            builtin history -r || exit
+            builtin history |
+                awk -v marker="$marker" '
+                    match($0, /^[[:space:]]*[0-9]+[* ]+/) &&
+                        substr($0, RLENGTH + 1, length(marker)) == marker {
+                        if (count) entries[count] = entry
+                        entry = substr($0, RLENGTH + length(marker) + 1)
+                        count++
+                        next
+                    }
+                    count { entry = entry "\n" $0 }
+                    END {
+                        if (count) entries[count] = entry
+                        for (i = count; i > 0; i--) {
+                            if (!seen[entries[i]]++) printf "%s%c", entries[i], 0
+                        }
+                    }
+                ' |
+                fzf --read0 --no-sort --query "$READLINE_LINE"
+        ) || return
+        [[ -n $selected ]] || return
+        READLINE_LINE=$selected
+        READLINE_POINT=${#READLINE_LINE}
+    }
+
+    bind -x '"\C-r": shared_history_search'
+    PROMPT_COMMAND="${PROMPT_COMMAND:+$PROMPT_COMMAND; }history -a"
+fi
