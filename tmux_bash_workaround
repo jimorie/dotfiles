@@ -1,0 +1,8 @@
+# Skip only the slow system notification while loading the normal login profile.
+function /usr/local/bin/compliance-notification { :; }
+source /etc/profile
+unset -f /usr/local/bin/compliance-notification
+
+source "$HOME/.bash_profile"
+export -n PROMPT_COMMAND
+chunky_prompter
